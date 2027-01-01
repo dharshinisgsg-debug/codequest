@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CODEQUEST</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen">
+<div id="root">Loading...</div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const LANGS = ["C", "C++", "Java", "Python"];
+const btn = "px-4 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 font-semibold hover:opacity-80";
+const card = "p-5 rounded-xl bg-slate-900 border border-blue-900";
+
+const TOPICS = [
+  { name: "Loops", why: "A loop repeats work so you write the code only once.",
+    code: ["for(int i=0;i<3;i++) printf(\"Hi\");", "for(int i=0;i<3;i++) cout << \"Hi\";", "for(int i=0;i<3;i++) System.out.print(\"Hi\");", "for i in range(3):\n    print(\"Hi\")"],
+    q: "How many times is Hi printed?", a: ["2", "3", "4"], c: 1 },
+  { name: "Arrays", why: "An array keeps many values in order. Counting starts at 0.",
+    code: ["int a[3] = {5,8,9};", "int a[3] = {5,8,9};", "int[] a = {5,8,9};", "a = [5, 8, 9]  # a list"],
+    q: "What is a[1]?", a: ["5", "8", "9"], c: 1 },
+  { name: "Conditions", why: "A condition lets the program choose what to do.",
+    code: ["if (x > 5) printf(\"Big\");", "if (x > 5) cout << \"Big\";", "if (x > 5) System.out.print(\"Big\");", "if x > 5:\n    print(\"Big\")"],
+    q: "If x is 3, what is printed?", a: ["Big", "Nothing", "3"], c: 1 },
+  { name: "Functions", why: "A function is a named block of code you can reuse.",
+    code: ["int twice(int n) { return n*2; }", "int twice(int n) { return n*2; }", "static int twice(int n) { return n*2; }", "def twice(n):\n    return n * 2"],
+    q: "What does twice(4) give?", a: ["6", "8", "44"], c: 1 },
+  { name: "Pointers", why: "A pointer stores an address. Java and Python use references instead.",
+    code: ["int x = 7;\nint *p = &x;", "int x = 7;\nint *p = &x;", "int[] a = {7};\nint[] b = a;  // same array", "a = [7]\nb = a  # same list"],
+    q: "What do p (or b) refer to?", a: ["A separate copy", "The same data", "Nothing"], c: 1 },
+];
+
+const QUIZ = {
+  Easy: [
+    { q: "Which prints text in Python?", a: ["print()", "printf()", "cout"], c: 0 },
+    { q: "Array counting starts at?", a: ["1", "0", "-1"], c: 1 },
+    { q: "Which ends a statement in C?", a: [":", ".", ";"], c: 2 } ],
+  Medium: [
+    { q: "What is 7 % 3?", a: ["1", "2", "3"], c: 0 },
+    { q: "range(1,4) gives?", a: ["1,2,3,4", "1,2,3", "0,1,2,3"], c: 1 },
+    { q: "Which loop runs at least once?", a: ["for", "while", "do-while"], c: 2 } ],
+  Hard: [
+    { q: "In C, what does &x give?", a: ["Value of x", "Address of x", "Size of x"], c: 1 },
+    { q: "int x=5; int y=x++; y is?", a: ["5", "6", "4"], c: 0 },
+    { q: "Java: compare String contents with?", a: ["==", "=", "equals()"], c: 2 } ],
+};
+
+const SAMPLES = {
+  "C": "#include <stdio.h>\nint main() {\n    printf(\"Hello CodeQuest\");\n    return 0;\n}",
+  "C++": "#include <iostream>\nusing namespace std;\nint main() {\n    cout << \"Hello CodeQuest\";\n    return 0;\n}",
+  "Java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello CodeQuest\");\n    }\n}",
+  "Python": "print(\"Hello CodeQuest\")",
+};
+
+function simulate(code, lang) {
+  const py = lang === "Python";
+  const skip = py ? /"(\\.|[^"\\\n])*"|'(\\.|[^'\\\n])*'|#.*/g : /"(\\.|[^"\\\n])*"|'(\\.|[^'\\\n])*'|\/\/.*|\/\*[\s\S]*?\*\//g;
+  const clean = code.replace(skip, m => (m[0] === '"' || m[0] === "'") ? "S" : "");
+  if (!code.trim()) return "Write some code first.";
+  if (/["']/.test(clean)) return "Error: a quote is not closed.\nHint: every opening quote needs a closing one.";
+  const stack = [], pairs = { ")": "(", "]": "[", "}": "{" };
+  for (const ch of clean) {
+    if ("([{".includes(ch)) stack.push(ch);
+    else if (pairs[ch] && stack.pop() !== pairs[ch]) return "Error: unexpected " + ch + "\nHint: check your brackets.";
+  }
+  if (stack.length) return "Error: " + stack.pop() + " was never closed.\nHint: add the closing bracket.";
+  const lines = clean.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (py && /^(if|elif|else|for|while|def|class)\b/.test(t) && !t.includes(":"))
+      return "Line " + (i+1) + ": missing colon.\nHint: add : at the end.";
+    if (!py && /^(printf|cout|System\.out|return\b|int |float |char )/.test(t) && !/[;{,]$/.test(t) && !(/^(int|float|char) /.test(t) && t.endsWith(")")))
+      return "Line " + (i+1) + ": possible missing semicolon.\nHint: end the statement with ;";
+  }
+  const re = /(?:printf\(|print\(|println\(|cout\s*<<)\s*"([^"]*)"/g;
+  const out = [...code.matchAll(re)].map(m => m[1]);
+  return "Basic checks passed.\nSimulated output:\n" + (out.join("\n") || "(only plain text prints can be simulated)");
+}
+
+function Question({ item, onRight }) {
+  const [pick, setPick] = useState(null);
+  return (
+    <div className="mt-3">
+      <p className="mb-2">{item.q}</p>
+      {item.a.map((x, i) => (
+        <button key={x} disabled={pick !== null}
+          onClick={() => { setPick(i); if (i === item.c) onRight(); }}
+          className={"mr-2 mb-2 px-3 py-1 rounded border " + (pick !== null && i === item.c ? "bg-green-700" : pick === i ? "bg-red-700" : "border-blue-700")}>{x}</button>
+      ))}
+      {pick !== null && <p>{pick === item.c ? "Correct!" : "Not quite. The green one is right."}</p>}
+    </div>
+  );
+}
+
+function App() {
+  const [page, setPage] = useState("Home");
+  const [lang, setLang] = useState("C");
+  const [level, setLevel] = useState("Easy");
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const [code, setCode] = useState(SAMPLES["C"]);
+  const [output, setOutput] = useState("");
+  const [done, setDone] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("cq")) || {}; } catch { return {}; }
+  });
+  useEffect(() => { try { localStorage.setItem("cq", JSON.stringify(done)); } catch {} }, [done]);
+
+  const xp = Object.values(done).reduce((s, v) => s + v, 0);
+  const earn = (key, pts) => setDone(d => ({ ...d, [key]: pts }));
+  const choose = l => { setLang(l); setCode(SAMPLES[l]); setOutput(""); };
+  const restart = l => { setLevel(l); setScore(0); setRound(round + 1); };
+  const picker = (
+    <div className="flex gap-2 my-4 flex-wrap">
+      {LANGS.map(l => <button key={l} onClick={() => choose(l)} className={l === lang ? btn : "px-4 py-2 border border-blue-700 rounded-lg"}>{l}</button>)}
+    </div>
+  );
+
+  return (
+    <div>
+      <nav className="flex flex-wrap gap-4 items-center p-4 border-b border-blue-900">
+        <b className="text-2xl text-blue-400 mr-auto">&lt;/&gt; CODEQUEST</b>
+        {["Home", "Learn & Play", "Code & Debug", "Challenges"].map(p =>
+          <button key={p} onClick={() => setPage(p)} className={p === page ? "text-purple-400 font-bold" : ""}>{p}</button>)}
+        <span className="text-amber-400">{xp} XP · Level {1 + Math.floor(xp / 50)}</span>
+      </nav>
+      <main className="max-w-4xl mx-auto p-6">
+        {page === "Home" && <div className="text-center">
+          <div className="text-amber-400 text-3xl mt-6">✦ ❖ ✦</div>
+          <h1 className="text-5xl font-extrabold my-4 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">Don't Just Learn Code. Experience It.</h1>
+          <p className="mb-6 text-slate-300">Understand how and why code works. Made for beginners.</p>
+          <button className={btn} onClick={() => setPage("Learn & Play")}>Start Learning</button>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-10">
+            {LANGS.map(l => <button key={l} className={card} onClick={() => { choose(l); setPage("Learn & Play"); }}><b className="text-2xl">{l}</b></button>)}
+          </div>
+        </div>}
+
+        {page === "Learn & Play" && <div>
+          {picker}
+          <p className="mb-4">Badges: {xp === 0 && "none yet"} {xp >= 10 && "🥉 First Step "} {xp >= 50 && "🥈 Explorer "} {xp >= 100 && "🥇 Code Hero"}</p>
+          {TOPICS.map(t => <div key={t.name + lang} className={card + " mb-4"}>
+            <h2 className="text-xl font-bold text-blue-400">{t.name}</h2>
+            <p>{t.why}</p>
+            <pre className="bg-black p-3 rounded mt-2 overflow-x-auto">{t.code[LANGS.indexOf(lang)]}</pre>
+            <Question item={t} onRight={() => earn(t.name, 10)} />
+          </div>)}
+        </div>}
+
+        {page === "Code & Debug" && <div>
+          {picker}
+          <p className="text-amber-400 mb-2">Simulation only: this does not compile or run your code.</p>
+          <textarea value={code} onChange={e => setCode(e.target.value)} spellCheck="false" className="w-full h-64 bg-black font-mono p-3 rounded border border-blue-800" />
+          <button className={btn + " mr-2"} onClick={() => setOutput(simulate(code, lang))}>Run (simulated)</button>
+          <button className="px-4 py-2 border rounded-lg" onClick={() => { setCode(""); setOutput(""); }}>Clear</button>
+          <pre className={card + " mt-4 whitespace-pre-wrap"}>{output || "Output appears here."}</pre>
+        </div>}
+
+        {page === "Challenges" && <div>
+          <div className="flex gap-2 mb-4">
+            {Object.keys(QUIZ).map(l => <button key={l} onClick={() => restart(l)} className={l === level ? btn : "px-4 py-2 border rounded-lg"}>{l}</button>)}
+          </div>
+          <p className="mb-3">Score: {score} / 3</p>
+          {QUIZ[level].map((item, i) => <div key={level + i + round} className={card + " mb-4"}>
+            <Question item={item} onRight={() => { setScore(s => s + 1); earn(level + i, level === "Easy" ? 5 : level === "Medium" ? 10 : 15); }} />
+          </div>)}
+          <button className={btn} onClick={() => restart(level)}>Try again</button>
+        </div>}
+      </main>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
